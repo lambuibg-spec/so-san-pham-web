@@ -16,6 +16,20 @@ if tag not in s:
     open(p, 'w', encoding='utf-8').write(s)
 print('QUAN TRI: da them /quan-tri/ + nut admin')
 
+# ---- CHAM CONG + LICH QUAY (29/11/2026): /cham-cong/ (may chu: functions/cham-cong/api.js) + nut o goc trang so ----
+ncc = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cham_cong')
+dcc = os.path.join(ra, 'cham-cong')
+os.makedirs(dcc, exist_ok=True)
+for f in ('index.html', 'nut.js'):
+    shutil.copy2(os.path.join(ncc, f), os.path.join(dcc, f))
+s = open(p, encoding='utf-8').read()
+tg = '<script src="/cham-cong/nut.js" defer></script>'
+if tg not in s:
+    i = s.rfind('</body>')
+    s = (s[:i] + tg + s[i:]) if i >= 0 else s + tg
+    open(p, 'w', encoding='utf-8').write(s)
+print('CHAM CONG: da them /cham-cong/ + nut')
+
 # ---- TIM THEO ANH (14/11/2026): mo hinh DINOv2 + van tay san (kho luat so-san-pham/tim_anh) -> /tim-anh/ ----
 luat = os.environ.get('TIKTOK_LUAT', '')
 vt = os.path.join(luat, 'so-san-pham', 'tim_anh') if luat else ''
