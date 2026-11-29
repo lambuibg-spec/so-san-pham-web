@@ -36,6 +36,8 @@ table.bg{border-collapse:separate;border-spacing:0;font-size:13.5px;min-width:10
 .bg td.o{min-width:44px;height:40px;cursor:pointer;font-weight:700}.bg td.o:hover{outline:2px solid var(--acc);outline-offset:-2px}
 .bg td.o.cn{background:var(--cn)}.bg td.o.dk{background:var(--vang2)}.bg td.o.dk2{background:var(--vang)}
 .bg td.o.homnay{box-shadow:inset 0 0 0 2px var(--acc)}
+.bg td.o input.tich{width:22px;height:22px;margin:0;accent-color:#ca8a04;pointer-events:none;vertical-align:middle}
+.bg td.o.qua input.tich{opacity:.35}
 .bg td.o small{display:block;font-weight:600;font-size:10.5px;color:var(--mut);line-height:1.1}
 .bg td.o.sua{color:#b45309}
 @media (max-width:640px){.bg .ns,.bg .stt{display:none}.bg .dinh{min-width:92px;padding:6px 8px}main{padding:14px 12px 70px}h1{font-size:22px}}
@@ -75,7 +77,7 @@ table.bg{border-collapse:separate;border-spacing:0;font-size:13.5px;min-width:10
 
 <section id="s-lich" hidden>
   <div class="thanh"><button class="n" data-thang="-1">‹ Tháng trước</button><b class="ten-thang"></b><button class="n" data-thang="1">Tháng sau ›</button></div>
-  <p class="mut" style="margin:6px 0 0">Bấm vào ô của mình ở ngày muốn quay để <b>đăng ký</b> (ô vàng). Bấm lại để huỷ. Ngày đã qua chỉ quản lý sửa được.</p>
+  <p class="mut" style="margin:6px 0 0">Tích ☑ vào ô của mình ở ngày muốn quay để <b>đăng ký</b> (ô vàng). Bỏ tích để huỷ. Ngày đã qua chỉ quản lý sửa được.</p>
   <div class="cuon"><table class="bg" id="bang-lich"></table></div>
 </section>
 
@@ -250,7 +252,8 @@ function veBang(loai) {
         o += '<td class="' + cls + '" data-o="' + ngay + '|' + x.id + '">' + vCong(c.sua || c.v ? c.v : null) + (c.c && c.c.length ? '<small>' + gioVN(c.c[0].t) + '</small>' : '') + '</td>';
       } else {
         if (dk) { tong++; cls += ' dk2'; demNgay[i] = (demNgay[i] || 0) + 1; }
-        o += '<td class="' + cls + '" data-l="' + ngay + '|' + x.id + '">' + (dk ? '🎬' : '') + '</td>';
+        if (!D.admin && ngay < D.hom_nay) cls += ' qua';
+        o += '<td class="' + cls + '" data-l="' + ngay + '|' + x.id + '" title="' + esc(x.ten) + ' · ' + i + '/' + (+THANG.slice(5)) + '"><input type="checkbox" class="tich" tabindex="-1"' + (dk ? ' checked' : '') + '></td>';
       }
     }
     h += '<tr><td class="so stt">' + (k + 1) + '</td><td class="dinh">' + esc(x.ten) + '</td><td class="so ns">' + esc(x.ns) + '</td><td class="tong">' + (loai === 'cong' ? String(tong).replace('.5', '½').replace(/^0½$/, '½') : tong) + '</td>' + o + '</tr>';
