@@ -18,6 +18,7 @@ input,select{font:inherit;border:1px solid var(--line);border-radius:8px;padding
 .l{color:var(--bad)}.o{color:var(--ok)}a{color:inherit}
 /* camera */
 .cam{position:relative;width:100%;max-width:520px;margin:10px auto 0;aspect-ratio:3/4;background:#000;border-radius:16px;overflow:hidden}
+.hop .cam{width:min(100%,40vh)}                                  /* 29/11 dien thoai: khung chup mau thap lai, nut Chup luon thay */
 .cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
 .cam .khung{position:absolute;left:18%;right:18%;top:14%;bottom:22%;border:3px dashed rgba(255,255,255,.75);border-radius:50%/42%;pointer-events:none}
 .cam .bao{position:absolute;left:0;right:0;bottom:0;padding:12px;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;font-weight:700;text-align:center;font-size:15px}
@@ -103,7 +104,7 @@ table.bg{border-collapse:separate;border-spacing:0;font-size:13.5px;min-width:10
 <div id="tb"></div>
 <p class="mut" style="margin-top:24px"><a href="/">← Về sổ sản phẩm</a></p>
 </main>
-<input type="file" id="tai-anh" accept="image/*" hidden>
+<input type="file" id="tai-anh" accept="image/*" hidden><input type="file" id="chup-anh" accept="image/*" capture="user" hidden>
 <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
 <script>
 (function () {
@@ -154,13 +155,13 @@ function napModel() {
   return MODEL;
 }
 // anh (canvas) -> {v: van tay 128 so} | {loi}
-function vanTay(cv) {
+function vanTay(cv, nho) {
   return napModel().then(function () { return faceapi.detectAllFaces(cv, new faceapi.SsdMobilenetv1Options({minConfidence: 0.5})).withFaceLandmarks().withFaceDescriptors(); })
     .then(function (ds) {
       if (!ds.length) return {loi: 'Không thấy khuôn mặt nào — nhìn thẳng vào máy, đủ sáng rồi chụp lại'};
       if (ds.length > 1) return {loi: 'Có ' + ds.length + ' khuôn mặt — chỉ một người đứng trước máy khi chụp'};
       var b = ds[0].detection.box;
-      if (b.width < cv.width * 0.18) return {loi: 'Mặt nhỏ quá — đứng gần máy hơn'};
+      if (b.width < cv.width * (nho || 0.18)) return {loi: 'Mặt nhỏ quá — ' + (nho ? 'chọn ảnh chụp gần, mặt to rõ hơn' : 'đứng gần máy hơn')};
       return {v: Array.prototype.map.call(ds[0].descriptor, function (x) { return Math.round(x * 1e5) / 1e5; })};
     });
 }
@@ -176,7 +177,7 @@ var LUONG = null;
 function moCam() {
   if (LUONG) return Promise.resolve();
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return Promise.reject(new Error('trình duyệt không cho dùng camera'));
-  return navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 1280}, height: {ideal: 960}}, audio: false}).then(function (s) { LUONG = s; $('vid').srcObject = s; });
+  return navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 1280}, height: {ideal: 960}}, audio: false}).then(function (s) { LUONG = s; var v = $('vid'); v.srcObject = s; var p = v.play(); if (p && p.catch) p.catch(function () {}); });
 }
 function tatCam() { if (LUONG) { LUONG.getTracks().forEach(function (t) { t.stop(); }); LUONG = null; $('vid').srcObject = null; } }
 
@@ -192,7 +193,7 @@ function veChup() {
     $('cam-bao').textContent = 'Đang mở camera…';
     moCam().then(function () { $('cam-bao').textContent = 'Đang tải bộ nhận diện mặt…'; return napModel(); })
       .then(function () { $('cam-bao').textContent = 'Sẵn sàng — nhìn thẳng vào khung rồi bấm chụp'; $('nut-chup').disabled = false; })
-      .catch(function (e) { $('cam-bao').textContent = 'Lỗi: ' + (e.message || e); });
+      .catch(function (e) { $('cam-bao').textContent = e && e.name === 'NotFoundError' ? 'Máy này không có camera — chấm công trên điện thoại / máy có camera' : e && e.name === 'NotAllowedError' ? 'Chưa cho phép camera — bấm ổ khoá trên thanh địa chỉ, cho phép camera rồi tải lại' : 'Lỗi: ' + (e.message || e); });
   }
 }
 document.addEventListener('click', function (e) {
@@ -372,26 +373,30 @@ var MAU_NV = '';
 function guiMau(cv) {
   var x = D.nv.filter(function (n) { return n.id === MAU_NV; })[0]; tb('⏳ Đang đọc khuôn mặt…', 1);
   var van;
-  return vanTay(cv).then(function (r) { if (r.loi) throw new Error(r.loi); van = r.v; return toBlob(cv); })
+  return vanTay(cv, 0.08).then(function (r) { if (r.loi) throw new Error(r.loi); van = r.v; return toBlob(cv); })
     .then(function (blob) { return goi(blob, 'image/jpeg', '?lam=mau&nv=' + MAU_NV, {'X-Mat': JSON.stringify(van)}); })
     .then(function (j) { if (j.loi) throw new Error(j.loi); tb('✅ Đã lưu ảnh mẫu thứ ' + j.so_mau + ' của ' + (x ? x.ten : ''), 1); tai(); })
     .catch(function (e) { tb('❌ ' + (e.message || e)); });
 }
-$('tai-anh').onchange = function () {
+$('tai-anh').onchange = $('chup-anh').onchange = function () {
   var f = this.files[0]; this.value = ''; if (!f) return;
   var img = new Image(); img.onload = function () { guiMau(veCanvas(img, img.naturalWidth, img.naturalHeight)); URL.revokeObjectURL(img.src); };
   img.onerror = function () { tb('Không đọc được ảnh'); }; img.src = URL.createObjectURL(f);
 };
 function moChupMau() {
   var x = D.nv.filter(function (n) { return n.id === MAU_NV; })[0];
-  $('hop').innerHTML = '<b>Chụp ảnh mẫu: ' + esc(x.ten) + '</b><div class="cam" style="margin-top:8px"><video id="vid2" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;transform:scaleX(-1)"></video><div class="khung"></div></div>' +
-    '<div class="thanh" style="margin-top:10px"><button class="b" id="chup-mau">📸 Chụp mẫu</button><button class="n" id="dong-mau">Xong</button></div><p class="mut">Chụp 2–3 tấm, mỗi tấm hơi khác góc / ánh sáng.</p>';
+  $('hop').innerHTML = '<b>Chụp ảnh mẫu: ' + esc(x.ten) + '</b> <span class="mut" id="cam-tt">· đang mở camera…</span><div class="cam" style="margin-top:8px"><video id="vid2" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover;transform:scaleX(-1)"></video><div class="khung"></div></div>' +
+    '<div id="cam-loi" class="l" style="margin-top:8px;font-weight:700" hidden></div>' +
+    '<div class="thanh" style="margin-top:10px"><button class="b" id="chup-mau">📸 Chụp mẫu</button><button class="n" id="chup-goc">📱 Chụp bằng camera của máy</button><button class="n" id="dong-mau">Xong</button></div><p class="mut">Chụp 2–3 tấm, mỗi tấm hơi khác góc / ánh sáng. Không lên hình thì bấm «📱 Chụp bằng camera của máy» hoặc «🖼 Tải ảnh mẫu».</p>';
   $('nen').classList.add('mo');
-  var s2 = null;
-  navigator.mediaDevices.getUserMedia({video: {facingMode: 'user'}, audio: false}).then(function (s) { s2 = s; $('vid2').srcObject = s; }).catch(function (e) { tb('Không mở được camera: ' + e.message); });
+  var s2 = null, loiCam = function (t) { $('cam-loi').hidden = false; $('cam-loi').textContent = t; $('cam-tt').textContent = ''; };
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) loiCam('Trình duyệt này không cho mở camera trong trang — bấm «📱 Chụp bằng camera của máy».');
+  else navigator.mediaDevices.getUserMedia({video: {facingMode: 'user'}, audio: false}).then(function (s) { s2 = s; var v = $('vid2'); v.srcObject = s; v.onloadeddata = function () { $('cam-tt').textContent = '· camera đã lên — bấm 📸 Chụp mẫu'; }; var p = v.play(); if (p && p.catch) p.catch(function () {}); })
+    .catch(function (e) { loiCam(e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError') ? 'Máy này KHÔNG có camera (máy tính bàn không gắn webcam). Chụp mẫu trên điện thoại, hoặc bấm «🖼 Tải ảnh mẫu» chọn ảnh có sẵn.' : e && e.name === 'NotAllowedError' ? 'Chưa cho phép camera — bấm biểu tượng ổ khoá / camera trên thanh địa chỉ, chọn Cho phép, rồi mở lại.' : 'Không mở được camera: ' + (e && e.message || e)); });
+  $('chup-goc').onclick = function () { $('chup-anh').click(); };
   napModel().catch(function (e) { tb(e.message); });
   $('dong-mau').onclick = function () { if (s2) s2.getTracks().forEach(function (t) { t.stop(); }); dongHop(); };
-  $('chup-mau').onclick = function () { var v = $('vid2'); if (!v.videoWidth) return; var nut = this; nut.disabled = true; guiMau(veCanvas(v, v.videoWidth, v.videoHeight)).then(function () { nut.disabled = false; }); };
+  $('chup-mau').onclick = function () { var v = $('vid2'); if (!v.videoWidth) return tb(s2 ? 'Camera chưa lên hình — đợi 1–2 giây rồi bấm lại' : 'Camera không mở được — bấm «📱 Chụp bằng camera của máy» hoặc «🖼 Tải ảnh mẫu»'); var nut = this; nut.disabled = true; guiMau(veCanvas(v, v.videoWidth, v.videoHeight)).then(function () { nut.disabled = false; }); };
 }
 
 addEventListener('hashchange', function () { var t = location.hash.slice(1); if (t && t !== TAB) chonTab(t); });
