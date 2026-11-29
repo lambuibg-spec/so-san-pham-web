@@ -9,6 +9,7 @@
 main{max-width:1280px;margin:0 auto;padding:20px 16px 80px}h1{font-size:26px;margin:0 0 2px}.mut{color:var(--mut);font-size:13.5px}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.tabs button{background:var(--card);color:var(--fg);border:1.5px solid var(--line);border-radius:999px;padding:9px 16px;font:700 14.5px system-ui,sans-serif;cursor:pointer}
 .tabs button.chon{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+[hidden]{display:none!important}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px}
 button.b{cursor:pointer;border:0;border-radius:10px;padding:10px 16px;font:700 15px system-ui,sans-serif;background:var(--acc);color:var(--bg)}
 button.n{cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:5px 10px;font:600 13px system-ui,sans-serif;background:var(--card);color:var(--fg)}
@@ -56,7 +57,7 @@ table.bg{border-collapse:separate;border-spacing:0;font-size:13.5px;min-width:10
 <h1>Chấm công team quay</h1>
 <div class="mut" id="dau">Đang tải…</div>
 <div class="tabs" id="tabs">
-  <button data-tab="chup">📸 Chấm công</button><button data-tab="cong">🗓 Bảng chấm công</button><button data-tab="lich">📅 Đăng ký lịch quay</button><button data-tab="ql" id="tab-ql" style="display:none">⚙ Nhân viên & máy</button>
+  <button data-tab="chup">📸 Chấm công</button><button data-tab="cong">🗓 Bảng chấm công</button><button data-tab="lich">📅 Đăng ký lịch quay</button><button data-tab="ql" id="tab-ql">⚙ Nhân viên & máy</button>
 </div>
 
 <section id="s-chup" hidden>
@@ -84,12 +85,17 @@ table.bg{border-collapse:separate;border-spacing:0;font-size:13.5px;min-width:10
 <section id="s-ql" hidden>
   <div class="card"><b>Nhân viên & ảnh mẫu khuôn mặt</b>
     <p class="mut" style="margin:4px 0 10px">Mỗi người cần <b>2–3 ảnh mẫu</b> (nhìn thẳng, đủ sáng) thì máy mới nhận ra lúc chấm công. Chụp trực tiếp hoặc tải ảnh có sẵn (ảnh rõ mặt, một người).</p>
-    <div class="thanh"><input id="nv-ten" placeholder="Tên (vd: Bích Đào)" style="flex:1;min-width:150px"><input id="nv-ns" placeholder="Năm sinh" style="width:110px" inputmode="numeric"><button class="b" id="nv-them">+ Thêm nhân viên</button></div>
+    <div class="thanh" id="nv-them-hang"><input id="nv-ten" placeholder="Tên (vd: Bích Đào)" style="flex:1;min-width:150px"><input id="nv-ns" placeholder="Năm sinh" style="width:110px" inputmode="numeric"><button class="b" id="nv-them">+ Thêm nhân viên</button></div>
     <div id="ds-nv" style="margin-top:10px"></div>
   </div>
-  <div class="card"><b>Máy chấm công của nhà</b> <span class="mut" id="dem-may"></span>
+  <div class="card" id="the-may"><b>Máy chấm công của nhà</b> <span class="mut" id="dem-may"></span>
     <p class="mut" style="margin:4px 0 10px">Chỉ máy đã duyệt mới chấm công được (tối đa 6). Trên mỗi máy của nhà: mở trang này, vào «📸 Chấm công», bấm «Xin làm máy chấm công» ⇒ máy hiện ở đây ⇒ bấm Duyệt.</p>
     <div id="ds-may"></div>
+  </div>
+  <div class="card" id="the-ql" hidden><b>Mail quản lý</b>
+    <p class="mut" style="margin:4px 0 10px">Điện thoại đăng nhập sổ bằng mail khác thì không thấy mục «⚙ Nhân viên & máy». Thêm mail đó vào đây (mail ghi ở dòng «Đăng nhập sổ: …» đầu trang trên điện thoại) ⇒ tải lại trang trên điện thoại là có.</p>
+    <div class="thanh"><input id="ql-mail" placeholder="mail@gmail.com" style="flex:1;min-width:180px" inputmode="email" autocapitalize="off"><button class="b" id="ql-them">+ Thêm mail quản lý</button></div>
+    <div id="ds-ql" style="margin-top:8px"></div>
   </div>
 </section>
 
@@ -124,13 +130,11 @@ function tai() {
     if (d.loi) { $('dau').innerHTML = '<span class="l">' + esc(d.loi) + '</span>'; return; }
     D = d; THANG = d.thang;
     $('dau').innerHTML = 'Đăng nhập sổ: ' + esc(d.email) + (d.admin ? ' · <b>quản lý</b>' : '') + ' · máy này: <b>' + (d.may_nay && d.may_nay.co ? esc(d.may_nay.ten) : 'Máy ' + MAY.slice(-4)) + '</b>' + (d.may_nay && d.may_nay.duyet ? ' <span class="o">✓ máy chấm công</span>' : '');
-    $('tab-ql').style.display = d.admin ? '' : 'none';
     if (!TAB) chonTab(location.hash.slice(1) || (d.may_nay && d.may_nay.duyet ? 'chup' : 'cong'));
     else ve();
   }).catch(function (e) { $('dau').innerHTML = '<span class="l">Lỗi tải: ' + esc(e) + '</span>'; });
 }
 function chonTab(t) {
-  if (t === 'ql' && !(D && D.admin)) t = 'cong';
   if (['chup', 'cong', 'lich', 'ql'].indexOf(t) < 0) t = 'cong';
   TAB = t; history.replaceState(null, '', '#' + t);
   [].forEach.call(document.querySelectorAll('#tabs button'), function (b) { b.classList.toggle('chon', b.dataset.tab === t); });
@@ -313,11 +317,14 @@ function veQL() {
     h += '<div class="nv"' + (x.an ? ' style="opacity:.5"' : '') + '>' + (x.anh_mau ? '<img src="' + API + '?anh=' + encodeURIComponent(x.anh_mau) + '" alt="">' : '<img alt="">') +
       '<div class="t"><b>' + esc(x.ten) + '</b> ' + (x.ns ? '<span class="mut">' + esc(x.ns) + '</span>' : '') + (x.an ? ' <span class="mut">(đã nghỉ — ẩn khỏi bảng)</span>' : '') +
       '<br><span class="' + (x.so_mau >= 2 ? 'o' : 'l') + '">' + x.so_mau + ' ảnh mẫu khuôn mặt' + (x.so_mau < 2 ? ' — cần thêm' : '') + '</span></div>' +
-      '<button class="n" data-mau="chup" data-nv="' + x.id + '">📷 Chụp mẫu</button><button class="n" data-mau="tai" data-nv="' + x.id + '">🖼 Tải ảnh mẫu</button>' +
+      '<button class="n" data-mau="chup" data-nv="' + x.id + '">📷 Chụp mẫu</button><button class="n" data-mau="tai" data-nv="' + x.id + '">🖼 Tải ảnh mẫu</button>' + (!D.admin ? '</div>' :
       '<button class="n" data-nvs="len" data-nv="' + x.id + '"' + (i ? '' : ' disabled') + '>↑</button><button class="n" data-nvs="sua" data-nv="' + x.id + '">Sửa</button>' +
-      '<button class="n" data-nvs="xoamau" data-nv="' + x.id + '"' + (x.so_mau ? '' : ' disabled') + '>Xoá mẫu</button><button class="n do" data-nvs="an" data-nv="' + x.id + '">' + (x.an ? 'Hiện lại' : 'Nghỉ việc') + '</button></div>';
+      '<button class="n" data-nvs="xoamau" data-nv="' + x.id + '"' + (x.so_mau ? '' : ' disabled') + '>Xoá mẫu</button><button class="n do" data-nvs="an" data-nv="' + x.id + '">' + (x.an ? 'Hiện lại' : 'Nghỉ việc') + '</button></div>');
   });
   $('ds-nv').innerHTML = h || '<p class="mut">Chưa có nhân viên.</p>';
+  $('nv-them-hang').hidden = $('the-may').hidden = !D.admin;                  // 29/11: ai dang nhap so cung tai anh mau; them / sua nhan vien, duyet may chi quan ly
+  $('the-ql').hidden = !D.goc;
+  if (!D.admin) return;
   var m = D.may || [], nd = m.filter(function (x) { return x.duyet; }).length;
   $('dem-may').textContent = '(' + nd + ' máy đã duyệt)';
   $('ds-may').innerHTML = m.length ? m.map(function (x) {
@@ -325,7 +332,17 @@ function veQL() {
       (x.duyet ? '<button class="n" data-may="khoa" data-ma="' + x.ma + '">Bỏ duyệt</button>' : '<button class="b" data-may="duyet" data-ma="' + x.ma + '">Duyệt</button>') +
       '<button class="n" data-may="ten" data-ma="' + x.ma + '">Đổi tên</button><button class="n do" data-may="bo" data-ma="' + x.ma + '">Xoá</button></div>';
   }).join('') : '<p class="mut">Chưa có máy nào xin.</p>';
+  if (D.goc) $('ds-ql').innerHTML = (D.ql || []).length ? D.ql.map(function (m) { return '<div class="nv"><div class="t">' + esc(m) + '</div><button class="n do" data-qlbo="' + esc(m) + '">Bỏ</button></div>'; }).join('') : '<p class="mut">Chỉ có mail quản lý gốc.</p>';
 }
+$('ql-them').onclick = function () {
+  var m = $('ql-mail').value.trim(); if (!m) return tb('Nhập mail');
+  goi({lam: 'ql_sua', email: m}).then(function (j) { if (j.loi) return tb(j.loi); $('ql-mail').value = ''; tb('Đã thêm ' + m + ' làm quản lý', 1); tai(); });
+};
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-qlbo]'); if (!b) return;
+  if (!confirm('Bỏ quyền quản lý của ' + b.dataset.qlbo + '?')) return;
+  goi({lam: 'ql_sua', email: b.dataset.qlbo, bo: true}).then(function (j) { if (j.loi) return tb(j.loi); tai(); });
+});
 $('nv-them').onclick = function () {
   var ten = $('nv-ten').value.trim(), ns = $('nv-ns').value.trim(); if (!ten) return tb('Nhập tên');
   goi({lam: 'nv_them', ten: ten, ns: ns}).then(function (j) { if (j.loi) return tb(j.loi); $('nv-ten').value = ''; $('nv-ns').value = ''; tb('Đã thêm ' + ten, 1); tai(); });

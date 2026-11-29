@@ -109,7 +109,9 @@ export async function onRequest({ request, env }) {
   if (!email) return json({ loi: 'Chưa đăng nhập sổ' }, 401);
   if (!env.CHEN) return json({ loi: 'Chưa gắn kho R2 (binding CHEN) cho Pages' }, 503);
   const admins = (env.ADMIN_EMAILS || ADMIN_MD).toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
-  const admin = admins.includes(email);
+  const qlGoc = admins.includes(email);                                              // quan ly goc (khong bo duoc)
+  let admin = qlGoc;
+  if (!admin) { const { d } = await doc(env); admin = Array.isArray(d.ql) && d.ql.includes(email); }   // 29/11: mail quan ly them (dien thoai dang nhap mail khac)
   const u = new URL(request.url), q = u.searchParams;
   try {
     if (request.method === 'GET') {
@@ -125,7 +127,7 @@ export async function onRequest({ request, env }) {
       const thang = RE_THANG.test(q.get('thang') || '') ? q.get('thang') : ngayVN(Date.now()).slice(0, 7);
       const ma = q.get('may') || '';
       const m = d.may[ma];
-      return json({ email, admin, hom_nay: ngayVN(Date.now()), thang, may_nay: RE_MAY.test(ma) ? { ma, co: !!m, duyet: !!(m && m.duyet), ten: m ? m.ten : '' } : null, ...bangThang(d, thang, admin) });
+      return json({ email, admin, goc: qlGoc, ql: qlGoc ? (d.ql || []) : undefined, hom_nay: ngayVN(Date.now()), thang, may_nay: RE_MAY.test(ma) ? { ma, co: !!m, duyet: !!(m && m.duyet), ten: m ? m.ten : '' } : null, ...bangThang(d, thang, admin) });
     }
 
     const goc = request.headers.get('Origin');
@@ -142,8 +144,7 @@ export async function onRequest({ request, env }) {
       if (!buf.byteLength || buf.byteLength > TOI_DA_BYTE) return json({ loi: 'Ảnh rỗng hoặc quá lớn' }, 413);
       const t = Date.now();
 
-      if (lam === 'mau') {                                                       // quan tri chup anh mau cho 1 nhan vien
-        if (!admin) return json({ loi: 'Chỉ quản lý mới chụp ảnh mẫu' }, 403);
+      if (lam === 'mau') {                                                       // chup / tai anh mau cho 1 nhan vien — 29/11 dai ca: MAIL NAO XEM DUOC SO CUNG TAI ANH MAU DUOC
         const id = q.get('nv') || '';
         const kq = await sua(env, (d) => {
           const n = d.nv.find((x) => x.id === id);
@@ -206,6 +207,19 @@ export async function onRequest({ request, env }) {
     }
 
     if (!admin) return json({ loi: 'Chỉ quản lý mới làm được việc này' }, 403);
+
+    if (lam === 'ql_sua') {                                                         // chi quan ly goc them / bo mail quan ly
+      if (!qlGoc) return json({ loi: 'Chỉ quản lý gốc mới thêm / bỏ mail quản lý' }, 403);
+      const m = String(b.email || '').trim().toLowerCase();
+      if (!/^[^\s@]{1,64}@[^\s@]{1,100}\.[a-z]{2,}$/.test(m)) return json({ loi: 'Mail không đúng' }, 400);
+      const kq = await sua(env, (d) => {
+        const ds = new Set(Array.isArray(d.ql) ? d.ql : []);
+        if (b.bo) ds.delete(m); else { if (ds.size >= 10) return { loi: 'Tối đa 10 mail quản lý' }; ds.add(m); }
+        d.ql = [...ds];
+        return { ok: true };
+      });
+      return json(kq, kq.loi ? 400 : 200);
+    }
 
     if (lam === 'nv_them') {
       const ten = String(b.ten || '').trim().slice(0, 40), ns = String(b.ns || '').trim().slice(0, 10);
