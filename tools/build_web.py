@@ -49,6 +49,11 @@ if them:
 ra = os.path.join(SITE, 'index.html')
 n, size = S.xuat_ban_tinh(ra, json_p, html_p, giu_khung=True)
 open(os.path.join(SITE, '.nojekyll'), 'w').close()
+# 01/12/2026 chu du an: nut "Content win doi thu" tren MOI the san pham -> trang tai loi thoai win khi bam (win.json, sau khoa gmail nhu index.html)
+_win = os.path.join(LAW, 'cat-ghep-video', 'win-content', 'WIN_CONTENT.json')
+if os.path.isfile(_win):
+    shutil.copyfile(_win, os.path.join(SITE, 'win.json'))
+    print('win.json %.2f MB' % (os.path.getsize(_win) / 1e6), flush=True)
 s = open(ra, encoding='utf-8').read()
 tail = ''
 import re                                        # noqa: E402
